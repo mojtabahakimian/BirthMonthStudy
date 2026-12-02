@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ابزار نفر سوم ۱: ساخت کلید و لینک‌های دعوت</title>
+<style>
+  body { font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; background: #f6f7f9; color: #1e293b; line-height: 1.9; margin: 0; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 16px; }
+  h1 { color: #1f3864; font-size: 1.3rem; }
+  h2 { color: #1f3864; font-size: 1.1rem; margin-top: 0; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .warn { background: #fff4e5; border: 1px solid #f5c26b; border-radius: 8px; padding: 10px 14px; }
+  textarea, input { font: inherit; width: 100%; box-sizing: border-box; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; }
+  textarea { min-height: 150px; direction: ltr; font-family: Consolas, monospace; font-size: .8rem; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 8px 18px; background: #1f3864; color: #fff; cursor: pointer; margin: 6px 0 6px 6px; }
+  code { direction: ltr; display: inline-block; background: #e8eef8; padding: 2px 8px; border-radius: 6px; word-break: break-all; }
+  .muted { color: #64748b; font-size: .9rem; }
+  label { display: block; font-weight: 600; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ابزار نفر سوم ۱: ساخت کلید رمزگذاری و لینک‌های دعوت</h1>
+  <p class="warn">این فایل را روی کامپیوتر خودِ نفر سوم و مستقیم از روی دیسک باز کنید (نه از سرور پژوهش). همه‌چیز داخل همین مرورگر ساخته می‌شود و هیچ داده‌ای به اینترنت فرستاده نمی‌شود.</p>
+
+  <div class="card">
+    <h2>۱. ساخت جفت کلید</h2>
+    <p>کلید <b>عمومی</b> در تنظیمات سرور قرار می‌گیرد و مرورگر داوطلب‌ها با آن ماه تولد را رمز می‌کند. کلید <b>خصوصی</b> فقط پیش نفر سوم می‌ماند و تنها راه باز کردن اطلاعات تولد است. اگر گم شود، داده‌های تولد برای همیشه غیرقابل‌بازیابی‌اند؛ دو نسخهٔ پشتیبان جدا نگه دارید.</p>
+    <button id="gen">ساخت کلید جدید</button>
+    <div id="keyOut" hidden>
+      <label>کلید عمومی (برای Study:PublicKeyPem در appsettings.json سرور)</label>
+      <textarea id="pub" readonly></textarea>
+      <button id="copyJson">کپی به‌شکل مقدار JSON</button>
+      <button id="dlPub">دانلود public-key.pem</button>
+      <button id="dlPriv">دانلود کلید خصوصی</button>
+      <p>اثر انگشت کلید: <code id="fp"></code></p>
+      <p class="muted">بعد از راه‌اندازی سرور، همین اثر انگشت باید در پنل مدیریت و پایین صفحهٔ پرسش‌نامه دیده شود. اگر فرق داشت، سرور با کلید دیگری کار می‌کند.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>۲. ساخت لینک‌های دعوت یک‌بارمصرف</h2>
+    <label for="base">آدرس سایت پژوهش</label>
+    <input id="base" type="text" dir="ltr" placeholder="https://study.example.com/">
+    <label for="count">تعداد لینک</label>
+    <input id="count" type="number" min="1" max="5000" value="100">
+    <button id="mk">ساخت لینک‌ها</button>
+    <div id="linksOut" hidden>
+      <p>دو فایل ساخته شد:</p>
+      <ul>
+        <li><b>invite-links.csv</b>: لینک‌ها برای فرستادن به داوطلب‌ها. فقط پیش نفر سوم بماند؛ در تحلیل نهایی هم به ابزار decrypt داده می‌شود.</li>
+        <li><b>token-hashes.txt</b>: فقط هش لینک‌ها. این را در پنل مدیریت سرور (بخش «ثبت لینک‌های دعوت») بارگذاری کنید.</li>
+      </ul>
+      <button id="dlLinks">دانلود invite-links.csv</button>
+      <button id="dlHashes">دانلود token-hashes.txt</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var pubPem = "", privPem = "", links = [], hashes = [];
+
+  function b64(buf) { var s = "", b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+  function pem(label, buf) { return "-----BEGIN " + label + "-----\n" + b64(buf).match(/.{1,64}/g).join("\n") + "\n-----END " + label + "-----\n"; }
+  function save(name, text, type) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  async function sha256Hex(text) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))); }
+  function fingerprint(h) { return h.slice(0, 32).match(/.{2}/g).join(":").toUpperCase(); }
+
+  if (!window.crypto || !crypto.subtle) {
+    document.body.insertAdjacentHTML("afterbegin", "<p class='warn'>این مرورگر رمزنگاری را پشتیبانی نمی‌کند. با Chrome، Edge یا Firefox تازه باز کنید.</p>");
+  }
+
+  $("gen").addEventListener("click", async function () {
+    if (pubPem && !confirm("کلید قبلی جایگزین می‌شود. اگر آن را روی سرور گذاشته‌اید، داده‌های رمزشده با آن فقط با کلید خصوصی قبلی باز می‌شوند. ادامه می‌دهید؟")) return;
+    var kp = await crypto.subtle.generateKey({ name: "RSA-OAEP", modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["encrypt", "decrypt"]);
+    var spki = await crypto.subtle.exportKey("spki", kp.publicKey);
+    var pkcs8 = await crypto.subtle.exportKey("pkcs8", kp.privateKey);
+    pubPem = pem("PUBLIC KEY", spki);
+    privPem = pem("PRIVATE KEY", pkcs8);
+    $("pub").value = pubPem;
+    $("fp").textContent = fingerprint(hex(await crypto.subtle.digest("SHA-256", spki)));
+    $("keyOut").hidden = false;
+  });
+
+  $("copyJson").addEventListener("click", async function () {
+    var v = JSON.stringify(pubPem);
+    try { await navigator.clipboard.writeText(v); alert("کپی شد. در appsettings.json جلوی \"PublicKeyPem\": بچسبانید."); }
+    catch (e) { prompt("این مقدار را کپی کنید:", v); }
+  });
+  $("dlPub").addEventListener("click", function () { save("public-key.pem", pubPem); });
+  $("dlPriv").addEventListener("click", function () {
+    var stamp = new Date().toISOString().slice(0, 10);
+    save("PRIVATE-KEY-third-party-" + stamp + "-KEEP-SECRET.pem", privPem);
+  });
+
+  $("mk").addEventListener("click", async function () {
+    var base = $("base").value.trim();
+    var n = parseInt($("count").value, 10);
+    if (!/^https:\/\//i.test(base)) { alert("آدرس سایت باید با https:// شروع شود."); return; }
+    if (!(n >= 1 && n <= 5000)) { alert("تعداد باید بین ۱ تا ۵۰۰۰ باشد."); return; }
+    if (!/\/$/.test(base)) base += "/";
+    links = []; hashes = [];
+    for (var i = 0; i < n; i++) {
+      var raw = crypto.getRandomValues(new Uint8Array(16));
+      var token = b64(raw.buffer).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      links.push([i + 1, token, base + "?t=" + token]);
+      hashes.push(await sha256Hex(token));
+    }
+    $("linksOut").hidden = false;
+  });
+  $("dlLinks").addEventListener("click", function () {
+    var csv = "﻿No,Token,Link\r\n" + links.map(function (r) { return r[0] + ",\"" + r[1] + "\",\"" + r[2] + "\""; }).join("\r\n") + "\r\n";
+    save("invite-links.csv", csv, "text/csv;charset=utf-8");
+  });
+  $("dlHashes").addEventListener("click", function () { save("token-hashes.txt", hashes.join("\n") + "\n"); });
+})();
+</script>
+</body>
+</html>
