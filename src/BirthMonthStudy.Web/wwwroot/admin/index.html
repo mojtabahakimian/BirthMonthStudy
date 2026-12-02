@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>مدیریت پژوهش — نفر سوم</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><h1>پنل نفر سوم (ناظر بی‌طرف)</h1></header>
+
+    <section class="card">
+      <h2>ورود</h2>
+      <p class="muted">رمز مدیریت همان مقدار Study:AdminKey در تنظیمات سرور است. فقط در همین زبانه نگه داشته می‌شود.</p>
+      <div class="row">
+        <input type="password" id="adminKey" autocomplete="off" placeholder="رمز مدیریت">
+        <button class="btn" id="loginBtn" type="button">ورود و نمایش وضعیت</button>
+      </div>
+      <p class="error" id="loginError"></p>
+    </section>
+
+    <section class="card" id="statsCard" hidden>
+      <h2>وضعیت</h2>
+      <div class="grid">
+        <div class="stat"><b id="sCompleted">–</b>تکمیل‌شده</div>
+        <div class="stat"><b id="sInProgress">–</b>نیمه‌کاره</div>
+        <div class="stat"><b id="sTokens">–</b>لینک دعوت ثبت‌شده</div>
+        <div class="stat"><b id="sTokensUsed">–</b>لینک استفاده‌شده</div>
+      </div>
+      <p class="muted" id="sMeta"></p>
+      <p>اثر انگشت کلید عمومی سرور: <code class="fp" id="sFingerprint"></code></p>
+      <p class="notice">این اثر انگشت باید دقیقاً با اثر انگشتی که ابزار keygen هنگام ساختن کلید به شما نشان داد یکی باشد. اگر فرق دارد، سرور با کلید دیگری کار می‌کند و نباید پژوهش را شروع کنید.</p>
+      <button class="btn ghost" id="refreshBtn" type="button">به‌روزرسانی</button>
+    </section>
+
+    <section class="card" id="tokensCard" hidden>
+      <h2>ثبت لینک‌های دعوت</h2>
+      <p class="muted">فایل <code>token-hashes.txt</code> را که ابزار keygen ساخته انتخاب کنید (یا محتوایش را این‌جا بچسبانید). خود لینک‌ها هیچ‌وقت به سرور داده نمی‌شوند؛ فقط هش آن‌ها.</p>
+      <input type="file" id="hashFile" accept=".txt,.csv,text/plain">
+      <textarea id="hashText" placeholder="هر خط یک هش ۶۴ کاراکتری"></textarea>
+      <div class="row"><button class="btn" id="uploadBtn" type="button">ثبت هش‌ها</button><span id="uploadResult"></span></div>
+    </section>
+
+    <section class="card" id="exportCard" hidden>
+      <h2>خروجی‌ها</h2>
+      <p><b>خروجی کامل</b> (همراه بخش رمزشده) فقط برای نفر سوم است و با ابزار decrypt باز می‌شود. هرگز آن را به مدیر ندهید.</p>
+      <div class="row"><button class="btn" id="fullBtn" type="button">دانلود خروجی کامل</button></div>
+      <p class="spaced"><b>پاسخ‌های بی‌نام</b> (کد، Q01 تا Q38، O1 تا O3) به همان ترتیب برگهٔ ۳ فایل اکسل. متن‌های O1 تا O3 را پیش از دادن به مدیر از هر سرنخ تاریخ تولد پاک کنید.</p>
+      <div class="row"><button class="btn" id="respBtn" type="button">دانلود پاسخ‌های بی‌نام</button></div>
+      <p class="error" id="exportError"></p>
+    </section>
+  </main>
+  <script src="../js/admin.js"></script>
+</body>
+</html>
