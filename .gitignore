@@ -1,0 +1,18 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+publish/
+TestResults/
+
+## Never commit secrets or study data
+appsettings.Production.json
+appsettings.Local.json
+*.pem
+invite-links*.csv
+token-hashes*.txt
+full-export-*.csv
+responses-*.csv
+key.csv
