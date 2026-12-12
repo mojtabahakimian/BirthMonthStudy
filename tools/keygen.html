@@ -112,7 +112,7 @@
     for (var i = 0; i < n; i++) {
       var raw = crypto.getRandomValues(new Uint8Array(16));
       var token = b64(raw.buffer).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      links.push([i + 1, token, base + "?t=" + token]);
+      links.push([i + 1, token, base + "#t=" + token]);
       hashes.push(await sha256Hex(token));
     }
     $("linksOut").hidden = false;

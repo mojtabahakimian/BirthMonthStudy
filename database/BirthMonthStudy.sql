@@ -15,6 +15,9 @@
    ===================================================================== */
 
 SET NOCOUNT ON;
+-- Required for the filtered indexes below. SSMS sets these by default, sqlcmd does not.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
 GO
 
 IF DB_ID(N'BirthMonthStudy') IS NULL
@@ -80,16 +83,21 @@ BEGIN
         UserAgent          NVARCHAR(300)      NULL,
         EncryptedProfile   VARCHAR(1024)      NULL        -- base64 RSA-OAEP ciphertext (birth data, belief, age, gender, integrity hash)
     );
+END
+GO
 
+-- Created separately so that running the script again repairs a missing index.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Participants_PublicCode' AND object_id = OBJECT_ID(N'dbo.Participants'))
     CREATE UNIQUE INDEX UX_Participants_PublicCode
         ON dbo.Participants (PublicCode) WHERE PublicCode IS NOT NULL;
-
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Participants_Token_Completed' AND object_id = OBJECT_ID(N'dbo.Participants'))
     CREATE UNIQUE INDEX UX_Participants_Token_Completed
         ON dbo.Participants (TokenHash) WHERE TokenHash IS NOT NULL AND Status = 'Completed';
-
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Participants_Token_Status' AND object_id = OBJECT_ID(N'dbo.Participants'))
     CREATE INDEX IX_Participants_Token_Status
         ON dbo.Participants (TokenHash, Status);
-END
 GO
 
 /* ---------------------------------------------------------------------
@@ -190,7 +198,7 @@ USING (VALUES
     ('Q38', 'B', 38, N'در جمع‌ها دوست دارم مرکز توجه و گرمابخش فضا باشم؛ برای عزیزترین آدم‌های زندگی‌ام سنگ تمام می‌گذارم، اما اگر کسی در جمع از من انتقاد کند یا غرورم را خدشه‌دار کند، خیلی سخت کنار می‌آیم.', NULL),
     ('O1', 'C', 101, N'آخرین باری که با یک همکار یا دوست سر موضوعی جدی اختلاف نظر داشتید، دقیقاً چه کردید و ماجرا چطور تمام شد؟ (۲ تا ۴ جمله)', NULL),
     ('O2', 'C', 102, N'اگر یک‌باره مبلغی برابر سه ماه درآمدتان به دستتان برسد، با آن دقیقاً چه می‌کنید و چرا؟ (۲ تا ۴ جمله)', NULL),
-    ('O3', 'C', 103, N'یک دوست یا همکار نزدیک، شما را با سه کلمه چطور توصیف می‌کند؟ یک ضعف شما را هم از زبان او بنویسید. (لطفاً به تاریخ تولد، برج یا فصل تولد اشاره نکنید)', NULL)
+    ('O3', 'C', 103, N'یک دوست یا همکار نزدیک، شما را با سه کلمه چطور توصیف می‌کند؟ یک ضعف شما را هم از زبان او بنویسید.', NULL)
 ) AS source (QuestionCode, Section, SortOrder, QuestionText, ExpectedValue)
 ON target.QuestionCode = source.QuestionCode
 WHEN MATCHED THEN

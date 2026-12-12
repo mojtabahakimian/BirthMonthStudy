@@ -166,7 +166,7 @@
       el("ul", { cls: "plain" }, [
         el("li", { text: "پرسش‌نامه کاملاً بی‌نام است؛ نام، شماره تلفن یا ایمیل شما پرسیده نمی‌شود." }),
         el("li", { text: "در پایان چند سؤال دربارهٔ مشخصات پایه (مثل سن و تاریخ تولد) هم هست. این بخش روی همین دستگاه رمزگذاری می‌شود و فقط ناظر بی‌طرف پژوهش می‌تواند آن را باز کند." }),
-        el("li", { text: "شرکت داوطلبانه است و هر وقت بخواهید می‌توانید صفحه را ببندید؛ تا دکمهٔ «ثبت نهایی» را نزنید چیزی ذخیره نمی‌شود." }),
+        el("li", { text: "شرکت داوطلبانه است و هر وقت بخواهید می‌توانید صفحه را ببندید. با شروع، جلسه روی سرور ثبت می‌شود. پاسخ‌ها موقتاً در این برگه می‌مانند و فقط با «ثبت نهایی» ارسال می‌شوند." }),
         el("li", { text: "پاسخ درست یا غلط وجود ندارد. لطفاً بر اساس رفتار واقعی خودتان جواب دهید، نه آن‌طور که دوست دارید باشید." }),
         el("li", { text: "نتایج فقط به‌صورت جمعی بررسی می‌شود. هدف دقیق پژوهش پس از پایان آن اعلام می‌شود." })
       ]),
@@ -251,7 +251,7 @@
     var min = config.minOpenAnswerLength || 10, max = config.maxOpenAnswerLength || 2000;
     var card = el("div", { cls: "card" }, [
       el("h2", { text: "بخش دوم: چند سؤال کوتاه تشریحی" }),
-      el("p", { cls: "muted", text: "در چند جمله و به زبان خودتان بنویسید. لطفاً به تاریخ تولد، برج یا فصل تولدتان اشاره نکنید." })
+      el("p", { cls: "muted", text: "در چند جمله و به زبان خودتان بنویسید. لطفاً مشخصات فردی خود را در پاسخ‌ها نیاورید." })
     ]);
     var areas = {};
     state.opens.forEach(function (q, i) {
@@ -280,6 +280,7 @@
       go(1);
     });
     card.appendChild(err);
+    card.appendChild(el("p", { cls: "notice", text: "پیش از ادامه، پاسخ‌هایتان را مرور کنید. پس از ورود به بخش مشخصات پایه، دیگر نمی‌توانید پاسخ‌های قبلی را ویرایش کنید." }));
     card.appendChild(el("div", { cls: "nav" }, [el("button", { cls: "btn ghost", type: "button", text: "قبلی", onclick: function () { go(-1); } }), next]));
     app.appendChild(card);
   }
@@ -377,7 +378,7 @@
       }
     });
     card.appendChild(err);
-    card.appendChild(el("div", { cls: "nav" }, [el("button", { cls: "btn ghost", type: "button", text: "قبلی", onclick: function () { go(-1); } }), submit]));
+    card.appendChild(el("div", { cls: "nav" }, [submit]));
     app.appendChild(card);
   }
 
@@ -422,7 +423,8 @@
       return;
     }
 
-    var params = new URLSearchParams(location.search);
+    // Fragments stay out of HTTP request logs. Keep existing query links working.
+    var params = new URLSearchParams(location.hash.startsWith("#t=") ? location.hash.slice(1) : location.search);
     var urlToken = (params.get("t") || "").trim();
 
     state = load() || {};

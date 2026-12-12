@@ -29,5 +29,10 @@ public sealed class StudyOptions
     public string Storage { get; set; } = "Sql";
 
     public bool IsAcceptingNow(DateTime utcNow) =>
-        IsOpen && (CloseAtUtc is null || utcNow < CloseAtUtc.Value) && !string.IsNullOrWhiteSpace(PublicKeyPem);
+        IsOpen && (CloseAtUtc is null || utcNow < CloseUtc(CloseAtUtc.Value)) && !string.IsNullOrWhiteSpace(PublicKeyPem);
+
+    // The config binder turns "...Z" into server-local time (e.g. +03:30 in Tehran); compare in UTC.
+    // A value written without an offset is taken as UTC, as documented.
+    private static DateTime CloseUtc(DateTime t) =>
+        t.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : t.ToUniversalTime();
 }

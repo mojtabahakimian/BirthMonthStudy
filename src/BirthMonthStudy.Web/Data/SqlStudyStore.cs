@@ -235,10 +235,14 @@ public sealed class SqlStudyStore : IStudyStore
     {
         await using var cn = await OpenAsync(ct);
 
+        // Freeze membership across the three reads. New submissions belong to the next export.
+        await using (var snapshot = Cmd(cn, @"SELECT ParticipantId INTO #Completed
+                                              FROM dbo.Participants WHERE Status = 'Completed';"))
+            await snapshot.ExecuteNonQueryAsync(ct);
+
         var answers = new Dictionary<int, Dictionary<string, int>>();
         await using (var cmd = Cmd(cn, @"SELECT a.ParticipantId, a.QuestionCode, a.Value FROM dbo.Answers a
-                                         JOIN dbo.Participants p ON p.ParticipantId = a.ParticipantId
-                                         WHERE p.Status = 'Completed';"))
+                                         JOIN #Completed p ON p.ParticipantId = a.ParticipantId;"))
         await using (var rd = await cmd.ExecuteReaderAsync(ct))
         {
             while (await rd.ReadAsync(ct))
@@ -251,8 +255,7 @@ public sealed class SqlStudyStore : IStudyStore
 
         var opens = new Dictionary<int, Dictionary<string, string>>();
         await using (var cmd = Cmd(cn, @"SELECT o.ParticipantId, o.QuestionCode, o.AnswerText FROM dbo.OpenAnswers o
-                                         JOIN dbo.Participants p ON p.ParticipantId = o.ParticipantId
-                                         WHERE p.Status = 'Completed';"))
+                                         JOIN #Completed p ON p.ParticipantId = o.ParticipantId;"))
         await using (var rd = await cmd.ExecuteReaderAsync(ct))
         {
             while (await rd.ReadAsync(ct))
@@ -266,7 +269,7 @@ public sealed class SqlStudyStore : IStudyStore
         var rows = new List<CompletedRow>();
         await using (var cmd = Cmd(cn, @"SELECT ParticipantId, PublicCode, StartedAtUtc, SubmittedAtUtc, ClientDurationSec,
                                                 TokenHash, IpHash, QuestionOrder, EncryptedProfile
-                                         FROM dbo.Participants WHERE Status = 'Completed'
+                                         FROM dbo.Participants WHERE ParticipantId IN (SELECT ParticipantId FROM #Completed)
                                          ORDER BY ParticipantId;"))
         await using (var rd = await cmd.ExecuteReaderAsync(ct))
         {

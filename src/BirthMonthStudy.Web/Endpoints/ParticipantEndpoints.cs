@@ -68,11 +68,18 @@ public static class ParticipantEndpoints
                 order.O.Where(byCode.ContainsKey).Select(c => new QuestionDto(c, byCode[c].Text)).ToList()));
         }).RequireRateLimiting("start");
 
-        api.MapPost("/submit", async (SubmitRequest req, IStudyStore store, PublicKeyInfo key, CancellationToken ct) =>
+        api.MapPost("/submit", async (SubmitRequest req, IStudyStore store, PublicKeyInfo key,
+                                      IOptionsMonitor<StudyOptions> opt, CancellationToken ct) =>
         {
+            var o = opt.CurrentValue;
+            if (!o.IsAcceptingNow(DateTime.UtcNow) || !key.IsValid)
+                return Results.Json(new ApiError("closed", "این پژوهش در حال حاضر پاسخ نمی‌پذیرد."), statusCode: 403);
+
             var session = await store.GetSessionAsync(req.SessionId, ct);
             if (session is null)
                 return Results.Json(new ApiError("session_not_found", "جلسه پیدا نشد. لطفاً دوباره از لینک اصلی وارد شوید."), statusCode: 404);
+            if (o.RequireInviteToken && session.TokenHash is null)
+                return Results.Json(new ApiError("token_required", "لطفاً از لینک دعوت شخصی وارد شوید."), statusCode: 403);
             if (session.Status != "Started")
                 return Results.Json(new ApiError("already_completed", "این پرسش‌نامه قبلاً ثبت شده است."), statusCode: 409);
 
@@ -116,7 +123,8 @@ public static class ParticipantEndpoints
         try
         {
             var bytes = Convert.FromBase64String(req.EncryptedProfile);
-            if (bytes.Length != key.CiphertextBytes) return "بخش اطلاعات پایه معتبر نیست.";
+            if (bytes.Length != key.CiphertextBytes || Convert.ToBase64String(bytes) != req.EncryptedProfile)
+                return "بخش اطلاعات پایه معتبر نیست.";
         }
         catch (FormatException)
         {

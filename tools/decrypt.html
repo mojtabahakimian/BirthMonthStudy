@@ -90,12 +90,16 @@
   function cell(v) { var td = document.createElement("td"); td.textContent = v; return td; }
 
   $("run").addEventListener("click", async function () {
+    $("out").hidden = true;
+    result = [];
     $("msg").textContent = ""; $("msg").className = "";
     try {
       if (!$("keyFile").files[0] || !$("csvFile").files[0]) throw new Error("کلید خصوصی و خروجی کامل لازم است.");
       var key = await crypto.subtle.importKey("pkcs8", der(await $("keyFile").files[0].text()), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["decrypt"]);
       var rows = parseCsv(await $("csvFile").files[0].text());
       var head = rows.shift();
+      if (!head || !rows.length) throw new Error("فایل پاسخ تکمیل‌شده ندارد.");
+      if (new Set(head).size !== head.length) throw new Error("ستون تکراری در خروجی.");
       var idx = {}; head.forEach(function (h, i) { idx[h] = i; });
       ["Code", "EncryptedProfile", "TokenHash"].forEach(function (c) { if (!(c in idx)) throw new Error("ستون " + c + " در فایل نیست؛ خروجی «کامل» را انتخاب کنید."); });
       var sCols = head.filter(function (h) { return /^Q\d+$/.test(h); }).sort();
@@ -103,14 +107,14 @@
 
       var tokens = null;
       if ($("linksFile").files[0]) {
-        tokens = {};
+        tokens = Object.create(null);
         var lr = parseCsv(await $("linksFile").files[0].text());
         var ti = lr[0].indexOf("Token");
         lr.slice(1).forEach(function (r) { if (r[ti]) tokens[r[ti]] = true; });
       }
 
       result = [];
-      var seenTokens = {};
+      var seenTokens = Object.create(null);
       var st = { rows: 0, ok: 0, decryptFail: 0, integrityFail: 0, tokenFail: 0 };
       for (var r = 0; r < rows.length; r++) {
         var row = rows[r]; st.rows++;
@@ -120,6 +124,11 @@
         try {
           var plain = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, key, unb64(row[idx.EncryptedProfile]));
           p = JSON.parse(new TextDecoder().decode(plain));
+          if (!p || p.v !== 1 || typeof p.t !== "string" ||
+              ![p.m,p.d,p.c,p.k,p.b,p.a,p.g].every(Number.isInteger) ||
+              p.m < 1 || p.m > 12 || p.d < 1 || p.d > (p.m <= 6 ? 31 : 30) ||
+              !CERT[p.c] || !LEVEL[p.k] || !LEVEL[p.b] || !(p.a in AGE) || !(p.g in GENDER))
+            throw new Error("مشخصات نامعتبر");
         } catch (e) {
           st.decryptFail++; out.integrity = "باز نشد (کلید دیگر یا داده دستکاری‌شده)"; out.bad = true; result.push(out); continue;
         }
@@ -130,11 +139,12 @@
           o: oCols.map(function (c) { return row[idx[c]]; })
         });
         var h = await sha256Hex(canonical);
-        if (h === p.h) out.integrity = "سالم";
+        if (h === p.h && sCols.length === 38 && oCols.length === 3 &&
+            sCols.every(function (c) { return /^(10|[0-9])$/.test(row[idx[c]]); })) out.integrity = "سالم";
         else { out.integrity = "پاسخ‌ها بعد از ثبت تغییر کرده‌اند"; out.bad = true; st.integrityFail++; }
 
         var th = row[idx.TokenHash] || "";
-        if (!th && !p.t) out.token = "بدون لینک دعوت";
+        if (!tokens && !th && !p.t) out.token = "بدون لینک دعوت";
         else if (!p.t || (await sha256Hex(p.t)) !== th) { out.token = "نامعتبر"; out.bad = true; st.tokenFail++; }
         else if (tokens && !tokens[p.t]) { out.token = "خارج از فهرست نفر سوم"; out.bad = true; st.tokenFail++; }
         else if (seenTokens[p.t]) { out.token = "تکراری"; out.bad = true; st.tokenFail++; }

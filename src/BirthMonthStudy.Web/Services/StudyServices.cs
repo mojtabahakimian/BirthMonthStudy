@@ -52,18 +52,23 @@ public sealed class PublicKeyInfo
             Error = "Study:PublicKeyPem is empty.";
             return;
         }
+        if (pem.Contains("PRIVATE KEY", StringComparison.OrdinalIgnoreCase))
+        {
+            Error = "Study:PublicKeyPem must contain a public key only.";
+            return;
+        }
         try
         {
             using var rsa = RSA.Create();
             rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
+            if (rsa.KeySize < 2048 || rsa.KeySize > 6144)
             {
-                Error = "The public key must be at least 2048 bits.";
+                Error = "The public key must be 2048–6144 bits to fit the encrypted profile column.";
                 return;
             }
             CiphertextBytes = rsa.KeySize / 8;
             Fingerprint = FormatFingerprint(Hashing.Sha256Hex(rsa.ExportSubjectPublicKeyInfo()));
-            Pem = pem.Trim();
+            Pem = rsa.ExportSubjectPublicKeyInfoPem();
             IsValid = true;
         }
         catch (Exception ex)
