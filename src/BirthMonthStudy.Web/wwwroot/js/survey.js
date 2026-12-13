@@ -2,7 +2,7 @@
  * BirthMonthStudy — participant questionnaire.
  *
  * Scientific safeguards implemented here:
- *  - The 38 statements and the 3 open questions come from the server in an order
+ *  - The 50 statements and the 3 open questions come from the server in an order
  *    randomized per participant (the order is stored with the participant).
  *  - Birth details are asked LAST, so they cannot prime the answers.
  *  - Birth details, belief, age and gender are encrypted in this browser with the
@@ -16,7 +16,15 @@
 
   var STATE_KEY = "bms_state_v1";
   var DONE_KEY = "bms_completed_v1";
-  var PER_PAGE = 6;
+  var PER_PAGE = 5;
+
+  // Neutral behavioral axes shown locally on the thank-you screen only (never tied to birth months).
+  var SUMMARY_AXES = [
+    { title: "سرعت عمل و ریسک‌پذیری در برابر احتیاط", lowLabel: "احتیاط و برنامه‌ریزی", highLabel: "سرعت عمل و ریسک‌پذیری", high: ["Q01", "Q33", "Q49"], low: ["Q11", "Q42", "Q10"] },
+    { title: "تنوع‌طلبی و نوآوری در برابر ثبات", lowLabel: "ثبات و روال مشخص", highLabel: "تنوع‌طلبی و نوآوری", high: ["Q03", "Q04", "Q06", "Q47"], low: ["Q18", "Q14", "Q48"] },
+    { title: "جمع‌محوری در برابر استقلال شخصی", lowLabel: "استقلال و خویشتن‌داری", highLabel: "جمع‌محوری و ابرازگری", high: ["Q20", "Q38", "Q30", "Q08"], low: ["Q17", "Q22", "Q26"] },
+    { title: "تحلیل و جزئی‌نگری در برابر شهود و خلاقیت", lowLabel: "شهود و خلاقیت", highLabel: "تحلیل و جزئی‌نگری", high: ["Q02", "Q25", "Q36", "Q50"], low: ["Q19", "Q34", "Q40"] }
+  ];
 
   var MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
   var CERTAINTY = [[1, "صددرصد مطمئنم واقعی است (تولد در بیمارستان یا تایید قطعی خانواده)"], [2, "کمی شک دارم، یا تاریخ شناسنامه‌ام با تاریخ واقعی فرق دارد"]];
@@ -162,7 +170,8 @@
 
     app.appendChild(el("div", { cls: "card" }, [
       el("h2", { text: "به پژوهش ما خوش آمدید" }),
-      el("p", { text: "این پژوهش دربارهٔ الگوهای رفتاری آدم‌ها در کار، پول و روابط روزمره است. پر کردن پرسش‌نامه حدود ۱۰ دقیقه طول می‌کشد." }),
+      el("p", { cls: "announce-banner", text: "لطفاً پیش از شروع، نکات زیر را با دقت بخوانید — در پایان پرسش‌نامه، یک خلاصهٔ کوتاه و تصویری از سبک رفتاری خودتان در ۴ محور به شما نمایش داده می‌شود." }),
+      el("p", { text: "این پژوهش دربارهٔ الگوهای رفتاری آدم‌ها در کار، پول و روابط روزمره است. پر کردن پرسش‌نامه حدود ۱۰ تا ۱۵ دقیقه طول می‌کشد." }),
       el("ul", { cls: "plain" }, [
         el("li", { text: "پرسش‌نامه کاملاً بی‌نام است؛ نام، شماره تلفن یا ایمیل شما پرسیده نمی‌شود." }),
         el("li", { text: "در پایان چند سؤال دربارهٔ مشخصات پایه (مثل سن و تاریخ تولد) هم هست. این بخش روی همین دستگاه رمزگذاری می‌شود و فقط ناظر بی‌طرف پژوهش می‌تواند آن را باز کند." }),
@@ -188,17 +197,44 @@
 
   function go(delta) { state.page += delta; save(); showPage(); }
 
+  function answeredCount() {
+    return state.statements.filter(function (q) { return typeof state.answers[q.code] === "number"; }).length;
+  }
+
+  function milestoneText(pageIndex, statementPages) {
+    if (statementPages >= 4 && pageIndex === Math.floor(statementPages / 2))
+      return "نصف مسیر را رفتید! با همین دقت ادامه بدهید؛ در پایان خلاصهٔ سبک رفتاری خودتان را می‌بینید.";
+    if (statementPages >= 3 && pageIndex === statementPages - 1)
+      return "آخرین صفحهٔ جمله‌هاست! فقط چند جملهٔ دیگر مانده.";
+    if (statementPages >= 6 && pageIndex === statementPages - 2)
+      return "تقریباً تمام است! فقط دو صفحه از جمله‌ها باقی مانده.";
+    return "";
+  }
+
   function showStatements(pageIndex) {
     clear();
+    var statementPages = Math.ceil(state.statements.length / PER_PAGE);
     var items = state.statements.slice(pageIndex * PER_PAGE, (pageIndex + 1) * PER_PAGE);
-    var card = el("div", { cls: "card" }, [
-      el("h2", { text: "بخش اول: جمله‌ها (" + fa(pageIndex + 1) + " از " + fa(Math.ceil(state.statements.length / PER_PAGE)) + ")" }),
-      el("p", { cls: "muted", text: "به هر جمله بر اساس رفتار واقعی خودتان در کار و زندگی از ۰ تا ۱۰ امتیاز دهید. ۰ یعنی «تقریباً هرگز» و ۱۰ یعنی «بسیار شدید و همیشگی»." })
-    ]);
+    var progressMeta = el("p", { cls: "progress-meta" });
+    function updateMeta() {
+      progressMeta.textContent = "پاسخ‌داده‌شده: " + fa(answeredCount()) + " از " + fa(state.statements.length) + " جمله";
+    }
+    updateMeta();
+
+    var cardChildren = [
+      el("h2", { text: "بخش اول: جمله‌ها (صفحهٔ " + fa(pageIndex + 1) + " از " + fa(statementPages) + ")" }),
+      progressMeta,
+      el("p", { cls: "announce-banner", text: "راهنمای امتیازدهی: به هر جمله بر اساس رفتار واقعی خودتان از ۰ تا ۱۰ امتیاز دهید. ۰ یعنی «اصلاً در مورد من صدق نمی‌کند» و ۱۰ یعنی «کاملاً در مورد من صدق می‌کند»." })
+    ];
+    var mText = milestoneText(pageIndex, statementPages);
+    if (mText) cardChildren.push(el("p", { cls: "milestone", text: mText }));
+    var card = el("div", { cls: "card" }, cardChildren);
+
     var blocks = {};
     items.forEach(function (q) {
       var buttons = [];
       var scale = el("div", { cls: "scale", role: "radiogroup", "aria-label": q.text });
+      var check = el("span", { cls: "item-check", text: "✓" });
       for (var v = 0; v <= 10; v++) {
         (function (value) {
           var b = el("button", { type: "button", text: fa(value), "aria-pressed": "false" });
@@ -210,16 +246,22 @@
             b.className = "on";
             b.setAttribute("aria-pressed", "true");
             blocks[q.code].classList.remove("missing");
+            blocks[q.code].classList.add("answered");
+            updateMeta();
           });
           buttons.push(b);
           scale.appendChild(b);
         })(v);
       }
-      var block = el("div", { cls: "item" }, [
-        el("div", { cls: "item-text", text: q.text }),
+      var isAns = typeof state.answers[q.code] === "number";
+      var block = el("div", { cls: isAns ? "item answered" : "item" }, [
+        el("div", { cls: "item-head" }, [
+          el("div", { cls: "item-text", text: q.text }),
+          check
+        ]),
         scale,
-        el("div", { cls: "scale-labels" }, [el("span", { text: "۰ تقریباً هرگز" }), el("span", { text: "۱۰ بسیار شدید و همیشگی" })]),
-        el("div", { cls: "scale-legend", text: "۰ = تقریباً هرگز  ···  ۱۰ = بسیار شدید و همیشگی" })
+        el("div", { cls: "scale-labels" }, [el("span", { text: "۰ اصلاً در مورد من صدق نمی‌کند" }), el("span", { text: "۱۰ کاملاً در مورد من صدق می‌کند" })]),
+        el("div", { cls: "scale-legend", text: "۰ = اصلاً در مورد من صدق نمی‌کند  ···  ۱۰ = کاملاً در مورد من صدق می‌کند" })
       ]);
       blocks[q.code] = block;
       card.appendChild(block);
@@ -251,7 +293,7 @@
     var min = config.minOpenAnswerLength || 10, max = config.maxOpenAnswerLength || 2000;
     var card = el("div", { cls: "card" }, [
       el("h2", { text: "بخش دوم: چند سؤال کوتاه تشریحی" }),
-      el("p", { cls: "muted", text: "در چند جمله و به زبان خودتان بنویسید. لطفاً مشخصات فردی خود را در پاسخ‌ها نیاورید." })
+      el("p", { cls: "announce-banner", text: "لطفاً در چند جمله و به زبان خودتان بنویسید و نام یا مشخصات فردی خود را در پاسخ‌ها نیاورید." })
     ]);
     var areas = {};
     state.opens.forEach(function (q, i) {
@@ -280,7 +322,7 @@
       go(1);
     });
     card.appendChild(err);
-    card.appendChild(el("p", { cls: "notice", text: "پیش از ادامه، پاسخ‌هایتان را مرور کنید. پس از ورود به بخش مشخصات پایه، دیگر نمی‌توانید پاسخ‌های قبلی را ویرایش کنید." }));
+    card.appendChild(el("p", { cls: "announce-banner", text: "توجه: پیش از ادامه، پاسخ‌هایتان را مرور کنید. پس از ورود به بخش مشخصات پایه، دیگر نمی‌توانید پاسخ‌های قبلی را ویرایش کنید." }));
     card.appendChild(el("div", { cls: "nav" }, [el("button", { cls: "btn ghost", type: "button", text: "قبلی", onclick: function () { go(-1); } }), next]));
     app.appendChild(card);
   }
@@ -322,7 +364,7 @@
     var p = state.profile;
     var card = el("div", { cls: "card" }, [
       el("h2", { text: "بخش آخر: مشخصات پایه" }),
-      el("p", { cls: "notice", text: "پاسخ‌های این صفحه پیش از ارسال روی همین دستگاه رمزگذاری می‌شوند و فقط ناظر بی‌طرف پژوهش می‌تواند آن‌ها را باز کند." })
+      el("p", { cls: "announce-banner", text: "پاسخ‌های این صفحه پیش از ارسال روی همین دستگاه رمزگذاری می‌شوند و فقط ناظر بی‌طرف پژوهش می‌تواند آن‌ها را باز کند." })
     ]);
 
     var daySelectHolder = el("div");
@@ -363,9 +405,9 @@
       submit.setAttribute("disabled", "disabled");
       submit.textContent = "در حال ثبت…";
       try {
-        await doSubmit();
+        var submittedAnswers = await doSubmit();
         markDone();
-        showThanks();
+        showThanks(submittedAnswers);
       } catch (e) {
         if (e.code === "already_completed" || e.code === "token_used") {
           markDone();
@@ -405,15 +447,50 @@
       encryptedProfile: encrypted,
       clientDurationSec: Math.round((Date.now() - state.startedAt) / 1000)
     });
+    return answers;
   }
 
-  function showThanks() {
+  function buildSummaryCard(answers) {
+    if (!answers) return null;
+    var rows = [];
+    SUMMARY_AXES.forEach(function (axis) {
+      var vals = [];
+      axis.high.forEach(function (c) { if (typeof answers[c] === "number") vals.push(answers[c]); });
+      axis.low.forEach(function (c) { if (typeof answers[c] === "number") vals.push(10 - answers[c]); });
+      if (!vals.length) return;
+      var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+      var pct = Math.round((sum / vals.length) * 10);
+      var note;
+      if (pct >= 60) note = "تمایل بیشتر به «" + axis.highLabel + "» (" + fa(pct) + "٪)";
+      else if (pct <= 40) note = "تمایل بیشتر به «" + axis.lowLabel + "» (" + fa(100 - pct) + "٪)";
+      else note = "متعادل میان هر دو سبک (" + fa(pct) + "٪)";
+
+      var dot = el("div", { cls: "axis-dot" });
+      dot.style.left = pct + "%";
+      var track = el("div", { cls: "axis-track" }, [el("div", { cls: "axis-mid" }), dot]);
+      rows.push(el("div", { cls: "axis" }, [
+        el("div", { cls: "axis-title", text: axis.title }),
+        el("div", { cls: "axis-poles" }, [el("span", { text: axis.lowLabel }), el("span", { text: axis.highLabel })]),
+        track,
+        el("div", { cls: "axis-note", text: note })
+      ]));
+    });
+    if (!rows.length) return null;
+    return el("div", { cls: "card" }, [
+      el("h2", { text: "خلاصهٔ سبک رفتاری شما" }),
+      el("p", { cls: "muted", text: "این خلاصه فقط روی دستگاه خودتان از روی پاسخ‌های بخش اول ساخته شده است. هیچ‌کدام از دو سر هر محور بهتر یا بدتر نیست؛ صرفاً سبک‌های متفاوت رفتاری‌اند." })
+    ].concat(rows));
+  }
+
+  function showThanks(submittedAnswers) {
     clear();
     setProgress(1);
     app.appendChild(el("div", { cls: "card" }, [
       el("h2", { text: "از شرکت شما صمیمانه سپاسگزاریم" }),
-      el("p", { text: "پاسخ‌های شما ثبت شد. اگر لینک این پرسش‌نامه را دارید، لطفاً تا پایان پژوهش دربارهٔ سؤال‌های آن با دیگر شرکت‌کننده‌ها صحبت نکنید تا نتیجه دقیق بماند." })
+      el("p", { cls: "announce-banner", text: "پاسخ‌های شما با موفقیت ثبت شد. لطفاً تا پایان پژوهش دربارهٔ سؤال‌های آن با دیگر شرکت‌کننده‌ها صحبت نکنید تا نتیجه دقیق بماند." })
     ]));
+    var summary = buildSummaryCard(submittedAnswers);
+    if (summary) app.appendChild(summary);
   }
 
   // ---------------------------------------------------------------- boot

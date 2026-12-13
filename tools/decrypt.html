@@ -139,7 +139,7 @@
           o: oCols.map(function (c) { return row[idx[c]]; })
         });
         var h = await sha256Hex(canonical);
-        if (h === p.h && sCols.length === 38 && oCols.length === 3 &&
+        if (h === p.h && sCols.length === 50 && oCols.length === 3 &&
             sCols.every(function (c) { return /^(10|[0-9])$/.test(row[idx[c]]); })) out.integrity = "سالم";
         else { out.integrity = "پاسخ‌ها بعد از ثبت تغییر کرده‌اند"; out.bad = true; st.integrityFail++; }
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A web app for a double-blind "birth month vs. personality" study. Participants arrive by a one-time invite link, answer 38 statements (0–10) plus 3 open questions in a per-participant random order, and then give birth details. The README is in Persian, and so is all user-facing text: UI strings, API error messages and question text. The UI is RTL. Keep new user-facing strings in Persian. Code, comments and logs are in English.
+A web app for a double-blind "birth month vs. personality" study. Participants arrive by a one-time invite link, answer 50 statements (0–10) plus 3 open questions in a per-participant random order, and then give birth details. The README is in Persian, and so is all user-facing text: UI strings, API error messages and question text. The UI is RTL. Keep new user-facing strings in Persian. Code, comments and logs are in English.
 
 There are three roles. Participants use `wwwroot/index.html`. The **third party** (neutral supervisor) uses `/admin/` and the offline `tools/*.html`. The **manager** (the server owner) must stay blind to birth data. Most design decisions exist to protect that blindness. Preserve them.
 
@@ -35,8 +35,8 @@ dotnet run --project src/BirthMonthStudy.Web   # https://localhost:7180, http://
 - **Integrity hash format.** `canonicalAnswers()` in `survey.js` must produce exactly what `tools/decrypt.html` rebuilds from the full export: `JSON.stringify({a: [...values by sorted code], o: [...texts by sorted code]})`. If you change it in one place, change it in both.
 - **Key fingerprint format.** It is the first 16 bytes of SHA-256(SPKI), colon-separated and uppercase. It appears in `PublicKeyInfo.FormatFingerprint` and in `tools/keygen.html`. Both must match.
 - **Invite tokens.** The server stores only SHA-256 hashes, uploaded by the third party. A token is single-use: completing a session marks it used, and a unique filtered index enforces this.
-- **Question text lives in two places:** the MERGE seed in `database/BirthMonthStudy.sql` and `Data/questions.json` (Memory mode). Keep them in sync. Section `B` holds the 38 statements; Q12 and Q29 are attention checks with an `ExpectedValue`. Section `C` holds the 3 open questions. Questions never carry any month mapping.
-- **Export column order** (Code, Q01…Q38, O1…O3; codes `P01`, `P02`, …) must match the Excel workbook. Don't reorder it.
+- **Question text lives in two places:** the MERGE seed in `database/BirthMonthStudy.sql` and `Data/questions.json` (Memory mode). Keep them in sync. Section `B` holds the 50 statements; Q12 and Q29 are attention checks with an `ExpectedValue`. Section `C` holds the 3 open questions. Questions never carry any month mapping.
+- **Export column order** (Code, Q01…Q50, O1…O3; codes `P01`, `P02`, …) must match the Excel workbook. Don't reorder it.
 - **Raw IPs are never stored**, only `SHA256(IpHashSalt|ip)`. The `Referrer-Policy: no-referrer` header exists because the token is in the URL.
 - The `tools/*.html` files run offline from disk on the third party's machine. Keep them self-contained, with no network calls.
 
