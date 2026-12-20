@@ -42,7 +42,7 @@
   <div class="card" id="out" hidden>
     <h2>نتیجه</h2>
     <div class="stats" id="stats"></div>
-    <p>ستون‌های «ماه تولد واقعی» تا «جنسیت» را به‌ترتیب در ستون‌های B تا H برگهٔ ۵ فایل اکسل (کلید محرمانه) بچسبانید. ترتیب ردیف‌ها همان ترتیب کدهای P01، P02، … است.</p>
+    <p>ستون‌های «ماه تولد واقعی» تا «جنسیت» را به‌ترتیب در ستون‌های B تا H برگهٔ کلید محرمانهٔ فایل اکسل بچسبانید (آزمون اصلی: برگهٔ ۵؛ آزمون تک‌سؤالی: برگهٔ «۵. کلید محرمانه» که ستون «سال تولد» هم دارد). ترتیب ردیف‌ها همان ترتیب کدهای P01، P02، … است.</p>
     <button id="dl">دانلود key.csv</button>
     <div style="overflow:auto;margin-top:12px"><table id="tbl"></table></div>
   </div>
@@ -56,8 +56,21 @@
   var LEVEL = { 1: "زیاد", 2: "متوسط", 3: "کم یا اصلاً" };
   var AGE = { 0: "", 1: "زیر ۲۰", 2: "۲۰ تا ۲۹", 3: "۳۰ تا ۳۹", 4: "۴۰ تا ۴۹", 5: "۵۰ به بالا" };
   var GENDER = { 0: "", 1: "زن", 2: "مرد", 3: "ترجیح می‌دهم نگویم" };
-  var HEAD = ["Code", "ماه تولد واقعی", "روز", "اطمینان از تاریخ", "شناخت ویژگی‌های ماه", "باور به ماه تولد", "بازه سنی", "جنسیت",
+  var GENDER2 = { 1: "زن", 2: "مرد" };
+  // v1 = main study (50 statements + 3 open questions); v2 = one-question study (exact birth year, required gender).
+  var HEAD1 = ["Code", "ماه تولد واقعی", "روز", "اطمینان از تاریخ", "شناخت ویژگی‌های ماه", "باور به ماه تولد", "بازه سنی", "جنسیت",
               "یکپارچگی پاسخ‌ها", "لینک دعوت", "مدت پاسخ (ثانیه)", "تعداد با همین IP"];
+  var HEAD2 = ["Code", "ماه تولد واقعی", "روز", "سال تولد", "اطمینان از تاریخ", "شناخت ویژگی‌های ماه", "باور به ماه تولد", "جنسیت",
+              "یکپارچگی پاسخ‌ها", "لینک دعوت", "مدت پاسخ (ثانیه)", "تعداد با همین IP"];
+  var HEAD = HEAD1;
+  function validV1(p) {
+    return p.v === 1 && [p.m,p.d,p.c,p.k,p.b,p.a,p.g].every(Number.isInteger) &&
+      CERT[p.c] && LEVEL[p.k] && LEVEL[p.b] && (p.a in AGE) && (p.g in GENDER);
+  }
+  function validV2(p) {
+    return p.v === 2 && [p.y,p.m,p.d,p.c,p.k,p.b,p.g,p.n].every(Number.isInteger) &&
+      p.y >= 1300 && p.y <= 1400 && p.n >= 1 && CERT[p.c] && LEVEL[p.k] && LEVEL[p.b] && GENDER2[p.g];
+  }
   var result = [];
 
   function parseCsv(text) {
@@ -115,6 +128,7 @@
 
       result = [];
       var seenTokens = Object.create(null);
+      var version = 0;
       var st = { rows: 0, ok: 0, decryptFail: 0, integrityFail: 0, tokenFail: 0 };
       for (var r = 0; r < rows.length; r++) {
         var row = rows[r]; st.rows++;
@@ -124,22 +138,27 @@
         try {
           var plain = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, key, unb64(row[idx.EncryptedProfile]));
           p = JSON.parse(new TextDecoder().decode(plain));
-          if (!p || p.v !== 1 || typeof p.t !== "string" ||
-              ![p.m,p.d,p.c,p.k,p.b,p.a,p.g].every(Number.isInteger) ||
-              p.m < 1 || p.m > 12 || p.d < 1 || p.d > (p.m <= 6 ? 31 : 30) ||
-              !CERT[p.c] || !LEVEL[p.k] || !LEVEL[p.b] || !(p.a in AGE) || !(p.g in GENDER))
+          if (!p || typeof p.t !== "string" || !(validV1(p) || validV2(p)) ||
+              p.m < 1 || p.m > 12 || p.d < 1 || p.d > (p.m <= 6 ? 31 : 30))
             throw new Error("مشخصات نامعتبر");
         } catch (e) {
           st.decryptFail++; out.integrity = "باز نشد (کلید دیگر یا داده دستکاری‌شده)"; out.bad = true; result.push(out); continue;
         }
-        out.cols = [MONTHS[p.m - 1] || "?", String(p.d), CERT[p.c] || "?", LEVEL[p.k] || "?", LEVEL[p.b] || "?", AGE[p.a] || "", GENDER[p.g] || ""];
+        if (!version) version = p.v;
+        if (p.v !== version) {
+          st.decryptFail++; out.integrity = "نسخهٔ پرسش‌نامه با ردیف‌های دیگر فرق دارد"; out.bad = true; result.push(out); continue;
+        }
+        out.cols = p.v === 2
+          ? [MONTHS[p.m - 1] || "?", String(p.d), String(p.y), CERT[p.c] || "?", LEVEL[p.k] || "?", LEVEL[p.b] || "?", GENDER2[p.g] || ""]
+          : [MONTHS[p.m - 1] || "?", String(p.d), CERT[p.c] || "?", LEVEL[p.k] || "?", LEVEL[p.b] || "?", AGE[p.a] || "", GENDER[p.g] || ""];
 
         var canonical = JSON.stringify({
           a: sCols.map(function (c) { return parseInt(row[idx[c]], 10); }),
           o: oCols.map(function (c) { return row[idx[c]]; })
         });
         var h = await sha256Hex(canonical);
-        if (h === p.h && sCols.length === 50 && oCols.length === 3 &&
+        var shapeOk = p.v === 2 ? (sCols.length === p.n && oCols.length === 0) : (sCols.length === 50 && oCols.length === 3);
+        if (h === p.h && shapeOk &&
             sCols.every(function (c) { return /^(10|[0-9])$/.test(row[idx[c]]); })) out.integrity = "سالم";
         else { out.integrity = "پاسخ‌ها بعد از ثبت تغییر کرده‌اند"; out.bad = true; st.integrityFail++; }
 
@@ -154,6 +173,7 @@
         result.push(out);
       }
 
+      HEAD = version === 2 ? HEAD2 : HEAD1;
       $("stats").innerHTML = "";
       [["ردیف", st.rows], ["سالم", st.ok], ["باز نشد", st.decryptFail], ["تغییر در پاسخ‌ها", st.integrityFail], ["مشکل لینک دعوت", st.tokenFail]]
         .forEach(function (x) { var s = document.createElement("span"); s.textContent = x[0] + ": " + x[1]; $("stats").appendChild(s); });

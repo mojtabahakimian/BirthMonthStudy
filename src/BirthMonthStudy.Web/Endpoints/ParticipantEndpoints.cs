@@ -21,6 +21,7 @@ public static class ParticipantEndpoints
             return Results.Ok(new
             {
                 isOpen = o.IsAcceptingNow(DateTime.UtcNow) && key.IsValid,
+                variant = o.IsOneQuestion ? "one" : "main",
                 requireInviteToken = o.RequireInviteToken,
                 publicKeyPem = key.IsValid ? key.Pem : "",
                 keyFingerprint = key.Fingerprint,

@@ -13,7 +13,8 @@ builder.Services.Configure<StudyOptions>(builder.Configuration.GetSection(StudyO
 var storage = builder.Configuration[$"{StudyOptions.SectionName}:Storage"] ?? "Sql";
 if (string.Equals(storage, "Memory", StringComparison.OrdinalIgnoreCase))
 {
-    var path = Path.Combine(builder.Environment.ContentRootPath, "Data", "questions.json");
+    var file = Path.GetFileName(builder.Configuration[$"{StudyOptions.SectionName}:QuestionsFile"] ?? "questions.json");
+    var path = Path.Combine(builder.Environment.ContentRootPath, "Data", file);
     builder.Services.AddSingleton<IStudyStore>(new MemoryStudyStore(path));
 }
 else
@@ -50,6 +51,21 @@ var app = builder.Build();
     if (!o.RequireInviteToken) log.LogWarning("RequireInviteToken is false: anyone with the link can submit, and fabricated rows cannot be ruled out.");
     if (string.IsNullOrWhiteSpace(o.IpHashSalt)) log.LogWarning("Study:IpHashSalt is empty; set a long random value.");
     if (string.Equals(storage, "Memory", StringComparison.OrdinalIgnoreCase)) log.LogWarning("Storage=Memory: demo mode, data is lost on restart.");
+    log.LogInformation("Questionnaire variant: {Variant}", o.IsOneQuestion ? "OneQuestion" : "Main");
+    try
+    {
+        // A variant pointed at the other study's questions would run the wrong questionnaire.
+        var qs = app.Services.GetRequiredService<IStudyStore>().GetActiveQuestionsAsync(CancellationToken.None).GetAwaiter().GetResult();
+        int b = qs.Count(q => q.Section == 'B'), c = qs.Count(q => q.Section == 'C');
+        var expected = o.IsOneQuestion ? (2, 0) : (50, 3);
+        if ((b, c) != expected)
+            log.LogWarning("Variant {Variant} expects {EB} statements and {EC} open questions, but the store has {B} and {C}. Check the database / QuestionsFile.",
+                o.IsOneQuestion ? "OneQuestion" : "Main", expected.Item1, expected.Item2, b, c);
+    }
+    catch (Exception ex)
+    {
+        log.LogWarning("Could not read the questions at startup: {Error}", ex.Message);
+    }
 }
 
 if (!app.Environment.IsDevelopment())

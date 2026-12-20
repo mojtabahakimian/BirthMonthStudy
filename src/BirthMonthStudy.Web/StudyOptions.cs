@@ -28,6 +28,18 @@ public sealed class StudyOptions
     /// <summary>"Sql" (SQL Server, default) or "Memory" (demo/testing only, data is lost on restart).</summary>
     public string Storage { get; set; } = "Sql";
 
+    /// <summary>
+    /// Which questionnaire the browser shows: "Main" (50 statements + 3 open questions, the original study)
+    /// or "OneQuestion" (the single-statement Shahrivar test). Each variant runs as its own site with its own
+    /// database and its own key pair; the questions themselves always come from the store.
+    /// </summary>
+    public string Variant { get; set; } = "Main";
+
+    /// <summary>Question file for Storage=Memory, inside Data/ (e.g. "questions-one.json").</summary>
+    public string QuestionsFile { get; set; } = "questions.json";
+
+    public bool IsOneQuestion => string.Equals(Variant, "OneQuestion", StringComparison.OrdinalIgnoreCase);
+
     public bool IsAcceptingNow(DateTime utcNow) =>
         IsOpen && (CloseAtUtc is null || utcNow < CloseUtc(CloseAtUtc.Value)) && !string.IsNullOrWhiteSpace(PublicKeyPem);
 

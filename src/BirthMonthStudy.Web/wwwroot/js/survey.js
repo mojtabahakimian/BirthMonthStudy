@@ -2,8 +2,9 @@
  * BirthMonthStudy — participant questionnaire.
  *
  * Scientific safeguards implemented here:
- *  - The 50 statements and the 3 open questions come from the server in an order
- *    randomized per participant (the order is stored with the participant).
+ *  - The statements (50 in the main study, 2 in the one-question study) and the open
+ *    questions come from the server in an order randomized per participant (the order
+ *    is stored with the participant). /api/config says which variant this site runs.
  *  - Birth details are asked LAST, so they cannot prime the answers.
  *  - Birth details, belief, age and gender are encrypted in this browser with the
  *    third party's RSA public key. The server only ever stores ciphertext.
@@ -31,10 +32,15 @@
   var LEVELS = [[1, "زیاد"], [2, "متوسط"], [3, "کم یا اصلاً"]];
   var AGES = [[1, "زیر ۲۰"], [2, "۲۰ تا ۲۹"], [3, "۳۰ تا ۳۹"], [4, "۴۰ تا ۴۹"], [5, "۵۰ به بالا"]];
   var GENDERS = [[1, "زن"], [2, "مرد"], [3, "ترجیح می‌دهم نگویم"]];
+  var GENDERS_ONE = [[1, "زن"], [2, "مرد"]];
+  // Solar Hijri birth years offered in the one-question study (roughly ages 13 to 95 in 1405).
+  var YEAR_MIN = 1310, YEAR_MAX = 1392;
 
   var app = document.getElementById("app");
   var config = null;
   var state = null;
+
+  function isOne() { return !!config && config.variant === "one"; }
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs, children) {
@@ -168,6 +174,24 @@
       }
     });
 
+    if (isOne()) {
+      app.appendChild(el("div", { cls: "card" }, [
+        el("h2", { text: "به پژوهش ما خوش آمدید" }),
+        el("p", { text: "این پژوهش کوتاه دربارهٔ یک ویژگی رفتاری است و پر کردن آن حدود ۲ دقیقه طول می‌کشد." }),
+        el("ul", { cls: "plain" }, [
+          el("li", { text: "پرسش‌نامه بی‌نام است؛ نام، شماره تلفن یا ایمیل شما پرسیده نمی‌شود." }),
+          el("li", { text: "در پایان تاریخ دقیق تولد و جنسیت شما پرسیده می‌شود. این بخش روی همین دستگاه رمزگذاری می‌شود و فقط ناظر بی‌طرف پژوهش می‌تواند آن را باز کند." }),
+          el("li", { text: "شرکت داوطلبانه است و هر وقت بخواهید می‌توانید صفحه را ببندید. پاسخ‌ها فقط با «ثبت نهایی» ارسال می‌شوند." }),
+          el("li", { text: "پاسخ درست یا غلط وجود ندارد. لطفاً بر اساس رفتار واقعی خودتان جواب دهید، نه آن‌طور که دوست دارید باشید." }),
+          el("li", { text: "نتایج فقط به‌صورت جمعی بررسی می‌شود. هدف دقیق پژوهش پس از پایان آن اعلام می‌شود." })
+        ]),
+        el("label", { cls: "consent" }, [agree, el("span", { text: "توضیحات بالا را خواندم و با شرکت در پژوهش موافقم." })]),
+        el("div", { cls: "nav" }, [startBtn]),
+        err
+      ]));
+      return;
+    }
+
     app.appendChild(el("div", { cls: "card" }, [
       el("h2", { text: "به پژوهش ما خوش آمدید" }),
       el("p", { cls: "announce-banner", text: "لطفاً پیش از شروع، نکات زیر را با دقت بخوانید — در پایان پرسش‌نامه، یک خلاصهٔ کوتاه و تصویری از سبک رفتاری خودتان در ۴ محور به شما نمایش داده می‌شود." }),
@@ -185,13 +209,15 @@
     ]));
   }
 
-  function totalPages() { return Math.ceil(state.statements.length / PER_PAGE) + 2; } // statements + open + profile
+  function hasOpenPage() { return state.opens && state.opens.length > 0; }
+
+  function totalPages() { return Math.ceil(state.statements.length / PER_PAGE) + (hasOpenPage() ? 1 : 0) + 1; } // statements + open + profile
 
   function showPage() {
     var statementPages = Math.ceil(state.statements.length / PER_PAGE);
     setProgress(state.page / totalPages());
     if (state.page < statementPages) return showStatements(state.page);
-    if (state.page === statementPages) return showOpen();
+    if (state.page === statementPages && hasOpenPage()) return showOpen();
     return showProfile();
   }
 
@@ -222,8 +248,9 @@
     updateMeta();
 
     var cardChildren = [
-      el("h2", { text: "بخش اول: جمله‌ها (صفحهٔ " + fa(pageIndex + 1) + " از " + fa(statementPages) + ")" }),
+      el("h2", { text: isOne() ? "پرسش" : "بخش اول: جمله‌ها (صفحهٔ " + fa(pageIndex + 1) + " از " + fa(statementPages) + ")" }),
       progressMeta,
+      isOne() ? el("p", { cls: "announce-banner", text: "توجه: پس از رفتن به صفحهٔ بعد، دیگر نمی‌توانید پاسخ این صفحه را عوض کنید." }) : null,
       el("p", { cls: "announce-banner", text: "راهنمای امتیازدهی: به هر جمله بر اساس رفتار واقعی خودتان از ۰ تا ۱۰ امتیاز دهید. ۰ یعنی «اصلاً در مورد من صدق نمی‌کند» و ۱۰ یعنی «کاملاً در مورد من صدق می‌کند»." })
     ];
     var mText = milestoneText(pageIndex, statementPages);
@@ -382,6 +409,12 @@
     card.appendChild(el("label", { cls: "field", for: "day", text: "روز تولد واقعی شما در آن ماه چندم است؟" }));
     card.appendChild(daySelectHolder);
     renderDay();
+    if (isOne()) {
+      var years = [];
+      for (var y = YEAR_MAX; y >= YEAR_MIN; y--) years.push([y, fa(y)]);
+      card.appendChild(el("label", { cls: "field", for: "year", text: "سال تولد واقعی شما (شمسی) کدام است؟" }));
+      card.appendChild(select("year", years, p.y || null, "انتخاب سال", function (v) { p.y = v; save(); }));
+    }
 
     card.appendChild(el("label", { cls: "field", text: "چقدر از واقعی بودن این تاریخ تولد مطمئن هستید؟" }));
     card.appendChild(radioGroup("c", CERTAINTY, p.c || null, function (v) { p.c = v; save(); }));
@@ -389,15 +422,24 @@
     card.appendChild(radioGroup("k", LEVELS, p.k || null, function (v) { p.k = v; save(); }));
     card.appendChild(el("label", { cls: "field", text: "چقدر باور دارید ماه تولد روی شخصیت آدم اثر دارد؟" }));
     card.appendChild(radioGroup("b", LEVELS, p.b || null, function (v) { p.b = v; save(); }));
-    card.appendChild(el("label", { cls: "field", for: "age", text: "بازهٔ سنی (اختیاری)" }));
-    card.appendChild(select("age", AGES, p.a || null, "ترجیح می‌دهم نگویم", function (v) { p.a = v; save(); }));
-    card.appendChild(el("label", { cls: "field", for: "gender", text: "جنسیت (اختیاری)" }));
-    card.appendChild(select("gender", GENDERS, p.g || null, "انتخاب نشده", function (v) { p.g = v; save(); }));
+    if (isOne()) {
+      card.appendChild(el("label", { cls: "field", text: "جنسیت" }));
+      card.appendChild(radioGroup("g", GENDERS_ONE, p.g || null, function (v) { p.g = v; save(); }));
+    } else {
+      card.appendChild(el("label", { cls: "field", for: "age", text: "بازهٔ سنی (اختیاری)" }));
+      card.appendChild(select("age", AGES, p.a || null, "ترجیح می‌دهم نگویم", function (v) { p.a = v; save(); }));
+      card.appendChild(el("label", { cls: "field", for: "gender", text: "جنسیت (اختیاری)" }));
+      card.appendChild(select("gender", GENDERS, p.g || null, "انتخاب نشده", function (v) { p.g = v; save(); }));
+    }
 
     var err = el("p", { cls: "error" });
     var submit = el("button", { cls: "btn", type: "button", text: "ثبت نهایی" });
     submit.addEventListener("click", async function () {
       err.textContent = "";
+      if (isOne() && (!p.y || !p.m || !p.d || !p.c || !p.k || !p.b || !p.g)) {
+        err.textContent = "لطفاً سال، ماه و روز تولد، جنسیت و سه سؤال دیگر این صفحه را پاسخ دهید.";
+        return;
+      }
       if (!p.m || !p.d || !p.c || !p.k || !p.b) {
         err.textContent = "لطفاً ماه و روز تولد و سه سؤال بعدی را پاسخ دهید.";
         return;
@@ -431,13 +473,12 @@
     state.opens.forEach(function (q) { opens[q.code] = normalizeText(state.openAnswers[q.code]); });
 
     var p = state.profile;
-    var profile = {
-      v: 1,
-      t: state.token || "",
-      m: p.m, d: p.d, c: p.c, k: p.k, b: p.b,
-      a: p.a || 0, g: p.g || 0,
-      h: await sha256Hex(canonicalAnswers(answers, opens))
-    };
+    var h = await sha256Hex(canonicalAnswers(answers, opens));
+    // v2 = one-question study: exact year, required gender, and the number of statements (n) so
+    // tools/decrypt.html can tell a dropped answer column from a different questionnaire.
+    var profile = isOne()
+      ? { v: 2, t: state.token || "", y: p.y, m: p.m, d: p.d, c: p.c, k: p.k, b: p.b, g: p.g, n: state.statements.length, h: h }
+      : { v: 1, t: state.token || "", m: p.m, d: p.d, c: p.c, k: p.k, b: p.b, a: p.a || 0, g: p.g || 0, h: h };
     var encrypted = await encryptProfile(profile);
 
     await api("api/submit", {
@@ -489,7 +530,7 @@
       el("h2", { text: "از شرکت شما صمیمانه سپاسگزاریم" }),
       el("p", { cls: "announce-banner", text: "پاسخ‌های شما با موفقیت ثبت شد. لطفاً تا پایان پژوهش دربارهٔ سؤال‌های آن با دیگر شرکت‌کننده‌ها صحبت نکنید تا نتیجه دقیق بماند." })
     ]));
-    var summary = buildSummaryCard(submittedAnswers);
+    var summary = isOne() ? null : buildSummaryCard(submittedAnswers);
     if (summary) app.appendChild(summary);
   }
 
@@ -517,6 +558,11 @@
       return;
     }
     if (config.keyFingerprint) document.getElementById("footNote").textContent = "key " + config.keyFingerprint;
+    if (isOne()) {
+      var h1 = document.querySelector(".top h1");
+      if (h1) h1.textContent = "پژوهش کوتاه الگوهای رفتاری";
+      document.title = "پژوهش کوتاه الگوهای رفتاری";
+    }
 
     // In open mode the browser flag is the only duplicate guard; with invite links the server enforces one use per link.
     if (!config.requireInviteToken && isDone() && !state.sessionId) {
