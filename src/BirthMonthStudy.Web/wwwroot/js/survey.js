@@ -41,6 +41,9 @@
   var state = null;
 
   function isOne() { return !!config && config.variant === "one"; }
+  // The one-question study asks "how important is it to you…?", so its scale ends read as importance.
+  function scaleLow() { return isOne() ? "اصلاً مهم نیست" : "اصلاً در مورد من صدق نمی‌کند"; }
+  function scaleHigh() { return isOne() ? "خیلی مهم است" : "کاملاً در مورد من صدق می‌کند"; }
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs, children) {
@@ -243,7 +246,7 @@
     var items = state.statements.slice(pageIndex * PER_PAGE, (pageIndex + 1) * PER_PAGE);
     var progressMeta = el("p", { cls: "progress-meta" });
     function updateMeta() {
-      progressMeta.textContent = "پاسخ‌داده‌شده: " + fa(answeredCount()) + " از " + fa(state.statements.length) + " جمله";
+      progressMeta.textContent = "پاسخ‌داده‌شده: " + fa(answeredCount()) + " از " + fa(state.statements.length) + (isOne() ? " مورد" : " جمله");
     }
     updateMeta();
 
@@ -251,7 +254,9 @@
       el("h2", { text: isOne() ? "پرسش" : "بخش اول: جمله‌ها (صفحهٔ " + fa(pageIndex + 1) + " از " + fa(statementPages) + ")" }),
       progressMeta,
       isOne() ? el("p", { cls: "announce-banner", text: "توجه: پس از رفتن به صفحهٔ بعد، دیگر نمی‌توانید پاسخ این صفحه را عوض کنید." }) : null,
-      el("p", { cls: "announce-banner", text: "راهنمای امتیازدهی: به هر جمله بر اساس رفتار واقعی خودتان از ۰ تا ۱۰ امتیاز دهید. ۰ یعنی «اصلاً در مورد من صدق نمی‌کند» و ۱۰ یعنی «کاملاً در مورد من صدق می‌کند»." })
+      el("p", { cls: "announce-banner", text: isOne()
+        ? "راهنما: به هر مورد بر اساس رفتار واقعی خودتان از ۰ تا ۱۰ عدد بدهید. ۰ یعنی «اصلاً مهم نیست» و ۱۰ یعنی «خیلی مهم است»."
+        : "راهنمای امتیازدهی: به هر جمله بر اساس رفتار واقعی خودتان از ۰ تا ۱۰ امتیاز دهید. ۰ یعنی «اصلاً در مورد من صدق نمی‌کند» و ۱۰ یعنی «کاملاً در مورد من صدق می‌کند»." })
     ];
     var mText = milestoneText(pageIndex, statementPages);
     if (mText) cardChildren.push(el("p", { cls: "milestone", text: mText }));
@@ -287,8 +292,8 @@
           check
         ]),
         scale,
-        el("div", { cls: "scale-labels" }, [el("span", { text: "۰ اصلاً در مورد من صدق نمی‌کند" }), el("span", { text: "۱۰ کاملاً در مورد من صدق می‌کند" })]),
-        el("div", { cls: "scale-legend", text: "۰ = اصلاً در مورد من صدق نمی‌کند  ···  ۱۰ = کاملاً در مورد من صدق می‌کند" })
+        el("div", { cls: "scale-labels" }, [el("span", { text: "۰ " + scaleLow() }), el("span", { text: "۱۰ " + scaleHigh() })]),
+        el("div", { cls: "scale-legend", text: "۰ = " + scaleLow() + "  ···  ۱۰ = " + scaleHigh() })
       ]);
       blocks[q.code] = block;
       card.appendChild(block);
