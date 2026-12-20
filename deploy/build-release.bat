@@ -45,6 +45,9 @@ echo.
 echo === 4/4  Copying DB script and server updater ===
 copy /y database\BirthMonthStudy.sql publish\BirthMonthStudy.sql >nul
 copy /y deploy\update-iis.bat publish\update-iis.bat >nul
+copy /y database\BirthMonthOneQuestion.sql publish\BirthMonthOneQuestion.sql >nul
+copy /y database\ResetTestData-OneQuestion.sql publish\ResetTestData-OneQuestion.sql >nul
+copy /y deploy\update-iis-onequestion.bat publish\update-iis-onequestion.bat >nul
 
 echo.
 echo ==========================================================================
@@ -52,6 +55,7 @@ echo  DONE. Files are in: %CD%\publish
 echo    BirthMonthStudy.Web.zip   - the website
 echo    update-iis.bat            - run this on the IIS server (as administrator)
 echo    BirthMonthStudy.sql       - questions/database script for SSMS on maindb
+echo    update-iis-onequestion.bat, BirthMonthOneQuestion.sql - same, for the one-question site
 echo.
 git diff --quiet %OLDHEAD% HEAD -- database/BirthMonthStudy.sql
 if errorlevel 1 (
